@@ -22,5 +22,57 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  assistant:
+    build:
+      context: ./assistant
+    restart: unless-stopped
+    environment:
+      ASSISTANT_SERVICE_TOKEN: ${ASSISTANT_SERVICE_TOKEN:-local-assistant-service-token}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import os,urllib.request; urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/health',headers={'X-Assistant-Service-Token':os.environ['ASSISTANT_SERVICE_TOKEN']}),timeout=2)"
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    environment:
+      HOST: 0.0.0.0
+      PORT: 3000
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-sales_tracker}
+      DB_USER: ${DB_USER:-sales_app}
+      DB_PASSWORD: ${DB_PASSWORD:-local_sales_password}
+      JWT_SECRET: ${JWT_SECRET:-branchline-local-development-secret-change-before-deploy-2026}
+      JWT_EXPIRATION: ${JWT_EXPIRATION:-PT8H}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:-demo12345}
+      ASSISTANT_URL: http://assistant:8000
+      ASSISTANT_SERVICE_TOKEN: ${ASSISTANT_SERVICE_TOKEN:-local-assistant-service-token}
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      assistant:
+        condition: service_healthy
+    security_opt:
+      - no-new-privileges:true
+
 volumes:
   sales_mysql_data:

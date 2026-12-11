@@ -3,3 +3,6 @@ node_modules/
 .DS_Store
 npm-debug.log*
 coverage/
+backend/target/
+assistant/__pycache__/
+*.py[cod]

@@ -1,5 +1,4 @@
 const state = {
-  token: localStorage.getItem('branchline.token'),
   user: null,
   branches: [],
   products: [],
@@ -8,7 +7,8 @@ const state = {
   dashboard: null,
   sales: [],
   payments: [],
-  notifications: []
+  notifications: [],
+  assistantMode: 'local'
 };
 
 const $ = (selector, root = document) => root.querySelector(selector);
@@ -16,10 +16,9 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 
 async function api(path, options = {}) {
   const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-  if (state.token) headers.Authorization = `Bearer ${state.token}`;
-  const response = await fetch(`/api${path}`, { ...options, headers });
+  const response = await fetch(`/api${path}`, { ...options, headers, credentials: 'same-origin' });
   const body = await response.json().catch(() => ({}));
-  if (response.status === 401 && state.token) {
+  if (response.status === 401 && path !== '/auth/login') {
     signOut();
     throw new Error(body.error || 'Please sign in again.');
   }
@@ -258,6 +257,7 @@ function updateBranches() {
 async function startApplication(user) {
   state.user = user;
   state.branches = user.branches || [];
+  $('#assistant-dock').classList.remove('hidden');
   $('#login-screen').classList.add('hidden');
   $('#app-shell').classList.remove('hidden');
   $('#user-name').textContent = user.name;
@@ -268,21 +268,109 @@ async function startApplication(user) {
   updateBranches();
   const productResult = await api('/products');
   state.products = productResult.products;
+  try {
+    const assistant = await api('/assistant/status');
+    state.assistantMode = assistant.mode;
+    $('#assistant-mode').textContent = assistant.mode === 'gemini' ? 'Gemini navigation help' : 'Built-in navigation help';
+    $('#assistant-mode').dataset.mode = assistant.mode;
+  } catch {
+    state.assistantMode = 'local';
+    $('#assistant-mode').textContent = 'Built-in navigation help';
+  }
   setActiveView('dashboard');
   loadNotifications().catch(() => {});
 }
 
 function signOut() {
-  state.token = null;
   state.user = null;
-  localStorage.removeItem('branchline.token');
+  fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
   $('#app-shell').classList.add('hidden');
   $('#login-screen').classList.remove('hidden');
+  $('#assistant-dock').classList.add('hidden');
+  closeAssistant();
+}
+
+const assistantDestinations = new Set(['dashboard', 'sales', 'payments', 'branches', 'notifications', 'new_sale']);
+
+function appendAssistantMessage(text, { isUser = false, destination = null, error = false } = {}) {
+  const message = document.createElement('div');
+  message.className = `assistant-message ${isUser ? 'assistant-message-user' : 'assistant-message-bot'}${error ? ' assistant-error' : ''}`;
+  const paragraph = document.createElement('p');
+  paragraph.textContent = text;
+  message.append(paragraph);
+  if (!isUser && destination && assistantDestinations.has(destination)) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'assistant-destination';
+    button.dataset.assistantDestination = destination;
+    button.textContent = `Go to ${destination === 'new_sale' ? 'New sale' : destination[0].toUpperCase() + destination.slice(1)}`;
+    message.append(button);
+  }
+  $('#assistant-messages').append(message);
+  while ($('#assistant-messages').children.length > 16) {
+    $('#assistant-messages').firstElementChild.remove();
+  }
+  $('#assistant-messages').scrollTop = $('#assistant-messages').scrollHeight;
+}
+
+function openAssistant() {
+  $('#assistant-panel').classList.remove('hidden');
+  $('#assistant-toggle').setAttribute('aria-expanded', 'true');
+  $('#assistant-input').focus();
+}
+
+function closeAssistant() {
+  $('#assistant-panel').classList.add('hidden');
+  $('#assistant-toggle').setAttribute('aria-expanded', 'false');
+}
+
+function navigateFromAssistant(destination) {
+  if (!assistantDestinations.has(destination)) return;
+  closeAssistant();
+  if (destination === 'new_sale') {
+    openSaleDialog();
+    return;
+  }
+  setActiveView(destination);
+}
+
+async function askNavigationAssistant(question) {
+  const message = question.trim().slice(0, 500);
+  if (!message) return;
+  appendAssistantMessage(message, { isUser: true });
+  $('#assistant-input').value = '';
+  $('#assistant-form').dataset.started = 'true';
+  $('#assistant-panel').classList.add('assistant-started');
+  $('#assistant-send').disabled = true;
+  $('#assistant-status').textContent = 'Finding the right screen…';
+  const loading = document.createElement('div');
+  loading.className = 'assistant-message assistant-message-bot assistant-message-loading';
+  loading.textContent = 'Looking through your workspace…';
+  $('#assistant-messages').append(loading);
+  $('#assistant-messages').scrollTop = $('#assistant-messages').scrollHeight;
+  try {
+    const result = await api('/assistant/navigation', {
+      method: 'POST',
+      body: JSON.stringify({ message })
+    });
+    loading.remove();
+    appendAssistantMessage(result.reply, { destination: result.destination });
+    $('#assistant-status').textContent = result.mode === 'gemini'
+      ? 'Gemini navigation help · You choose before moving screens'
+      : 'Built-in navigation help · Add a Gemini key for natural-language guidance';
+  } catch (error) {
+    loading.remove();
+    appendAssistantMessage(error.message, { error: true });
+    $('#assistant-status').textContent = 'Could not get a suggestion. Check the key or try again.';
+  } finally {
+    $('#assistant-send').disabled = false;
+    $('#assistant-input').focus();
+  }
 }
 
 function productOptions(selectedId = '') {
   return `<option value="">Select a product</option>${state.products.map((product) =>
-    `<option value="${safe(product.id)}" ${String(product.id) === String(selectedId) ? 'selected' : ''}>${safe(product.name)} · ${money(product.unit_price)}</option>`
+    `<option value="${safe(product.id)}" ${String(product.id) === String(selectedId) ? 'selected' : ''}>${safe(product.name)} · ${money(product.unitPrice)}</option>`
   ).join('')}`;
 }
 
@@ -302,7 +390,7 @@ function updateSaleTotal() {
   $$('.sale-item-row').forEach((row) => {
     const product = state.products.find((item) => String(item.id) === $('.item-product', row).value);
     const quantity = Math.min(99, Math.max(1, Number($('.item-quantity', row).value) || 1));
-    const line = product ? Number(product.unit_price) * quantity : 0;
+    const line = product ? Number(product.unitPrice) * quantity : 0;
     $('.sale-item-price', row).textContent = money(line);
     total += line;
   });
@@ -374,8 +462,6 @@ $('#login-form').addEventListener('submit', async (event) => {
   const data = new FormData(event.currentTarget);
   try {
     const result = await api('/auth/login', { method: 'POST', body: JSON.stringify({ email: data.get('email'), password: data.get('password') }) });
-    state.token = result.token;
-    localStorage.setItem('branchline.token', result.token);
     await startApplication(result.user);
   } catch (error) {
     $('#login-error').textContent = error.message;
@@ -392,6 +478,29 @@ $('#branch-filter').addEventListener('change', () => {
 });
 $('#logout-button').addEventListener('click', signOut);
 $('#top-notifications').addEventListener('click', () => setActiveView('notifications'));
+$('#assistant-toggle').addEventListener('click', () => {
+  if ($('#assistant-panel').classList.contains('hidden')) openAssistant();
+  else closeAssistant();
+});
+$('#assistant-close').addEventListener('click', closeAssistant);
+$('#assistant-form').addEventListener('submit', (event) => {
+  event.preventDefault();
+  askNavigationAssistant($('#assistant-input').value);
+});
+$('.assistant-suggestions').addEventListener('click', (event) => {
+  const suggestion = event.target.closest('[data-assistant-prompt]');
+  if (suggestion) askNavigationAssistant(suggestion.dataset.assistantPrompt);
+});
+$('#assistant-messages').addEventListener('click', (event) => {
+  const destination = event.target.closest('[data-assistant-destination]');
+  if (destination) navigateFromAssistant(destination.dataset.assistantDestination);
+});
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && !$('#assistant-panel').classList.contains('hidden')) {
+    closeAssistant();
+    $('#assistant-toggle').focus();
+  }
+});
 $('#add-sale-item').addEventListener('click', addItemRow);
 $('#sale-items').addEventListener('input', updateSaleTotal);
 $('#sale-items').addEventListener('change', updateSaleTotal);
@@ -479,13 +588,12 @@ document.body.addEventListener('click', async (event) => {
 const dateLabel = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
 $('#today-label').textContent = dateLabel.format(new Date());
 
-if (state.token) {
-  api('/auth/me')
-    .then(({ user }) => startApplication(user))
-    .catch(() => signOut());
-} else {
+localStorage.removeItem('branchline.token');
+api('/auth/me')
+  .then(({ user }) => startApplication(user))
+  .catch(() => {
   $('#login-screen').classList.remove('hidden');
-}
+  });
 
 const originalShowSale = showSale;
 showSale = async function (id) {

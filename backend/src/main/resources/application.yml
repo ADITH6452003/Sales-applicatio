@@ -1,0 +1,41 @@
+server:
+  address: ${HOST:127.0.0.1}
+  port: ${PORT:3000}
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        secure: ${COOKIE_SECURE:false}
+        same-site: strict
+spring:
+  application:
+    name: branchline-sales-api
+  datasource:
+    url: ${DB_URL:jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3307}/${DB_NAME:sales_tracker}?allowPublicKeyRetrieval=true&useSSL=false&serverTimezone=UTC}
+    username: ${DB_USER:sales_app}
+    password: ${DB_PASSWORD:local_sales_password}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 10000
+  jackson:
+    default-property-inclusion: non_null
+  mvc:
+    problemdetails:
+      enabled: false
+springdoc:
+  swagger-ui:
+    path: /api-docs
+    with-credentials: true
+    persist-authorization: false
+  api-docs:
+    path: /api-docs/openapi.json
+assistant:
+  url: ${ASSISTANT_URL:http://127.0.0.1:8000}
+  token: ${ASSISTANT_SERVICE_TOKEN:local-assistant-service-token}
+app:
+  jwt:
+    secret: ${JWT_SECRET:branchline-local-development-secret-change-before-deploy-2026}
+    expiration: ${JWT_EXPIRATION:PT8H}
+  demo:
+    password: ${DEMO_PASSWORD:demo12345}
