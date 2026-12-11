@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#17253a">
+    <title>Branchline · Sales desk</title>
+    <link rel="stylesheet" href="/styles.css">
+    <script src="/app.js" defer></script>
+  </head>
+  <body>
+    <main id="login-screen" class="login-screen">
+      <section class="login-card">
+        <div class="brand-mark brand-mark-large">B</div>
+        <p class="eyebrow">BRANCHLINE SALES DESK</p>
+        <h1>Welcome back</h1>
+        <p class="muted">Sign in to your branch workspace.</p>
+        <form id="login-form" class="stack-form">
+          <label>Email address<input name="email" type="email" autocomplete="username" value="admin@demo.local" required></label>
+          <label>Password<input name="password" type="password" autocomplete="current-password" value="demo12345" required></label>
+          <p id="login-error" class="form-error" role="alert"></p>
+          <button class="button button-primary button-full" type="submit">Sign in <span aria-hidden="true">→</span></button>
+        </form>
+        <p class="login-note">Local demo · demo12345</p>
+      </section>
+      <div class="login-footer">A considered view of every sale, across every branch.</div>
+    </main>
+
+    <div id="app-shell" class="app-shell hidden">
+      <aside class="sidebar">
+        <a class="brand-lockup" href="#" aria-label="Branchline home">
+          <span class="brand-mark">B</span><span class="brand-name">branchline<span class="brand-dot">.</span><small>SALES DESK</small></span>
+        </a>
+        <div class="workspace-label">WORKSPACE</div>
+        <nav class="main-nav" aria-label="Main navigation">
+          <button class="nav-link active" data-view="dashboard"><span class="nav-icon">▦</span>Overview</button>
+          <button class="nav-link" data-view="sales"><span class="nav-icon">▤</span>Sales <span id="sales-nav-count" class="nav-count"></span></button>
+          <button class="nav-link" data-view="payments"><span class="nav-icon">◈</span>Payments</button>
+          <button class="nav-link" data-view="branches"><span class="nav-icon">⌂</span>Branches</button>
+        </nav>
+        <div class="sidebar-bottom">
+          <button class="nav-link" data-view="notifications"><span class="nav-icon">♧</span>Notifications <span id="notification-dot" class="notification-dot"></span></button>
+          <div class="sidebar-divider"></div>
+          <div class="profile">
+            <div class="avatar" id="user-avatar">AM</div>
+            <div class="profile-copy"><strong id="user-name">Alex Morgan</strong><span id="user-role">Administrator</span></div>
+            <button id="logout-button" class="logout-button" title="Sign out" aria-label="Sign out">↗</button>
+          </div>
+          <div class="sidebar-footnote">All branches · Live workspace</div>
+        </div>
+      </aside>
+
+      <section class="main-column">
+        <header class="topbar">
+          <div class="breadcrumb"><span>Workspace</span><span class="crumb-separator">/</span><strong id="page-breadcrumb">Overview</strong></div>
+          <div class="topbar-actions">
+            <label class="branch-select-label" for="branch-filter">Branch</label>
+            <select id="branch-filter" class="branch-select"><option value="all">All branches</option></select>
+            <button id="top-notifications" class="icon-button notification-button" aria-label="Open notifications">♧<span id="top-notification-dot"></span></button>
+            <div class="topbar-date" id="today-label"></div>
+          </div>
+        </header>
+
+        <main class="content">
+          <div id="toast" class="toast" role="status" aria-live="polite"></div>
+          <section id="view-dashboard" class="view">
+            <div class="page-heading heading-with-action">
+              <div><p class="eyebrow">YOUR BUSINESS AT A GLANCE</p><h1>Good morning, <span id="greeting-name">Alex</span></h1><p class="muted">Here’s what’s happening across your branches today.</p></div>
+              <button class="button button-primary" data-action="new-sale"><span>＋</span> New sale</button>
+            </div>
+            <div class="metric-grid">
+              <article class="metric-card"><div class="metric-heading"><span>Gross sales</span><span class="metric-icon icon-blue">↗</span></div><div class="metric-value" id="metric-gross">—</div><div class="metric-caption"><span class="metric-dot"></span><span id="metric-sales-count">—</span> invoices recorded</div></article>
+              <article class="metric-card"><div class="metric-heading"><span>Collected</span><span class="metric-icon icon-green">✓</span></div><div class="metric-value" id="metric-collected">—</div><div class="metric-caption">Confirmed payments only</div></article>
+              <article class="metric-card"><div class="metric-heading"><span>Awaiting payment</span><span class="metric-icon icon-amber">◷</span></div><div class="metric-value" id="metric-pending">—</div><div class="metric-caption">Transfers &amp; provider payments</div></article>
+              <article class="metric-card"><div class="metric-heading"><span>Sales today</span><span class="metric-icon icon-lilac">▤</span></div><div class="metric-value" id="metric-today">—</div><div class="metric-caption">Based on local workspace date</div></article>
+            </div>
+
+            <div class="dashboard-grid">
+              <section class="panel branch-performance">
+                <div class="panel-heading"><div><p class="eyebrow">WHERE IT HAPPENS</p><h2>Branch performance</h2></div><button class="text-button" data-view="branches">View branches <span>→</span></button></div>
+                <div id="branch-chart" class="branch-chart"></div>
+              </section>
+              <section class="panel tender-panel">
+                <div class="panel-heading"><div><p class="eyebrow">COLLECTION MIX</p><h2>Payment methods</h2></div><span class="panel-kicker">Settled</span></div>
+                <div id="payment-methods" class="payment-methods"></div>
+                <div class="tender-note"><span class="note-check">✓</span> Pending payments are excluded from collected totals.</div>
+              </section>
+            </div>
+
+            <section class="panel recent-panel">
+              <div class="panel-heading"><div><p class="eyebrow">THE LATEST</p><h2>Recent sales</h2></div><button class="text-button" data-view="sales">All sales <span>→</span></button></div>
+              <div class="table-wrap"><table><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>BRANCH</th><th>DATE</th><th>PAYMENT</th><th class="align-right">TOTAL</th></tr></thead><tbody id="recent-sales-body"></tbody></table></div>
+            </section>
+          </section>
+
+          <section id="view-sales" class="view hidden">
+            <div class="page-heading heading-with-action">
+              <div><p class="eyebrow">TRANSACTION REGISTER</p><h1>Sales</h1><p class="muted">Every invoice, clearly accounted for.</p></div>
+              <button class="button button-primary" data-action="new-sale"><span>＋</span> New sale</button>
+            </div>
+            <section class="panel list-panel">
+              <div class="list-toolbar"><div class="record-count" id="sales-record-count">All sales</div><label class="search-box"><span>⌕</span><input id="sales-search" type="search" placeholder="Search invoice or customer…" aria-label="Search sales"></label></div>
+              <div class="table-wrap"><table><thead><tr><th>INVOICE</th><th>CUSTOMER</th><th>BRANCH</th><th>DATE</th><th>PAYMENT STATUS</th><th class="align-right">TOTAL</th></tr></thead><tbody id="sales-table-body"></tbody></table></div>
+              <div class="table-footnote">Showing the latest 100 sales. Select an invoice to view its payment history.</div>
+            </section>
+          </section>
+
+          <section id="view-payments" class="view hidden">
+            <div class="page-heading"><p class="eyebrow">COLLECTIONS &amp; TENDERS</p><h1>Payments</h1><p class="muted">Review captured funds and items still needing confirmation.</p></div>
+            <section class="panel list-panel">
+              <div class="list-toolbar"><div class="record-count">Payment ledger</div><div class="legend"><span><i class="legend-dot green"></i>Collected</span><span><i class="legend-dot amber"></i>Pending verification</span></div></div>
+              <div class="table-wrap"><table><thead><tr><th>PAYMENT</th><th>INVOICE</th><th>BRANCH</th><th>METHOD</th><th>REFERENCE</th><th>STATUS</th><th class="align-right">AMOUNT</th></tr></thead><tbody id="payments-table-body"></tbody></table></div>
+            </section>
+          </section>
+
+          <section id="view-branches" class="view hidden">
+            <div class="page-heading"><p class="eyebrow">YOUR LOCATIONS</p><h1>Branches</h1><p class="muted">A clear view of sales and collections at each location.</p></div>
+            <div id="branch-cards" class="branch-card-grid"></div>
+          </section>
+
+          <section id="view-notifications" class="view hidden">
+            <div class="page-heading"><p class="eyebrow">ACTIVITY &amp; UPDATES</p><h1>Notifications</h1><p class="muted">Sales and payment activity from your branches.</p></div>
+            <section class="panel notification-panel"><div id="notification-list" class="notification-list"></div></section>
+          </section>
+        </main>
+      </section>
+    </div>
+
+    <dialog id="sale-dialog" class="app-dialog">
+      <form id="sale-form" method="dialog">
+        <div class="dialog-heading"><div><p class="eyebrow">NEW TRANSACTION</p><h2>Record a sale</h2></div><button type="button" class="dialog-close" data-close="sale-dialog" aria-label="Close">×</button></div>
+        <div class="dialog-grid">
+          <label>Branch<select name="branchId" id="sale-branch" required></select></label>
+          <label>Customer name<input name="customerName" maxlength="160" placeholder="Walk-in customer" required></label>
+          <label class="full-field">Customer email <span class="optional-label">optional</span><input name="customerEmail" type="email" placeholder="customer@example.com"></label>
+        </div>
+        <div class="dialog-section-title"><span>ITEMS</span><button type="button" class="text-button" id="add-sale-item">＋ Add item</button></div>
+        <div id="sale-items" class="sale-items"></div>
+        <div class="dialog-grid payment-fields">
+          <label>Payment method<select name="paymentMethod"><option value="cash">Cash · collected now</option><option value="bank_transfer">Bank transfer · pending verification</option><option value="card">Card · provider confirmation required</option><option value="none">No payment recorded</option></select></label>
+          <label>Payment amount <span class="optional-label">optional</span><input name="paymentAmount" inputmode="decimal" placeholder="Leave blank to record invoice only"></label>
+          <label class="full-field">Payment reference <span class="optional-label">optional</span><input name="paymentReference" maxlength="120" placeholder="Receipt, transfer or terminal reference"></label>
+        </div>
+        <div class="sale-total"><span>Sale total <small>USD · tax not configured</small></span><strong id="sale-total">$0.00</strong></div>
+        <p class="form-hint">Prices come from the server product catalogue. Tax is currently set to zero pending your jurisdiction rules.</p>
+        <p id="sale-error" class="form-error" role="alert"></p>
+        <div class="dialog-actions"><button type="button" class="button button-quiet" data-close="sale-dialog">Cancel</button><button id="save-sale" type="submit" class="button button-primary">Confirm sale <span>→</span></button></div>
+      </form>
+    </dialog>
+
+    <dialog id="detail-dialog" class="app-dialog detail-dialog">
+      <div id="sale-detail"></div>
+    </dialog>
+  </body>
+</html>
